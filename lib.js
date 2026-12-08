@@ -146,6 +146,16 @@
   const cell = v => { const t = String(v === undefined || v === null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const csv = (rows, cols) => [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n') + '\n';
 
+  /* ---------- reading + sentence builder helpers ---------- */
+  function tokens(text) {
+    return text.split(/\s+/).filter(Boolean).map(raw => {
+      let key = raw.toLowerCase().replace(/^[„"“'(]+/, '').replace(/[”"'),;:!?]+$/, '');
+      if (key.endsWith('.') && !/\d\.$/.test(key)) key = key.slice(0, -1);
+      return { raw, key };
+    });
+  }
+  const checkOrder = (tiles, sentence) => tiles.join(' ') === sentence;
+
   const total = s => `Total: ${s.results.filter(r => r.ok).length}/${s.results.length}`;
 
   function scoreTxt(s) {
@@ -164,7 +174,7 @@
     ].join('\n');
   }
 
-  const MR = { addDays, leitner, dueDate, dueWords, wordStatus, streak, formOptions, csv, progressSummary, pickLesson, historyTxt, partSizes, chooseMic, cropRect, splitIntoParts, nextPart, pickSlice, validatePractices, chooseModel, scoreTxt, emailBody, sentences, wordCount: words };
+  const MR = { tokens, checkOrder, addDays, leitner, dueDate, dueWords, wordStatus, streak, formOptions, csv, progressSummary, pickLesson, historyTxt, partSizes, chooseMic, cropRect, splitIntoParts, nextPart, pickSlice, validatePractices, chooseModel, scoreTxt, emailBody, sentences, wordCount: words };
   if (typeof module !== 'undefined' && module.exports) module.exports = MR;
   else root.MR = MR;
 })(typeof window !== 'undefined' ? window : globalThis);

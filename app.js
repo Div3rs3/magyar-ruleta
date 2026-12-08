@@ -75,13 +75,17 @@ function renderHome(){
   const list = $('topicList'); list.innerHTML = '';
   MR_TOPICS.forEach(t => {
     const ids = t.chunks.flatMap(c => c.words.map(w => w.id)), st = MR.wordStatus(ids, SRS);
-    const card = el('div', undefined, 'card topic'); card.appendChild(el('h3', `${t.emoji} ${t.hu} · ${t.en}`));
+    const badges = load('mr_badges', {}); const card = el('div', undefined, 'card topic'); card.appendChild(el('h3', `${t.emoji} ${t.hu} · ${t.en}${badges[t.id] ? ' 🏆' : ''}`));
     card.appendChild(el('div', `${st.mastered} mastered · ${st.learning} learning · ${st.new} new — of ${ids.length} words`, 'muted'));
     const bar = el('div', undefined, 'pbar'), fill = el('i'); fill.style.width = Math.round(100 * (st.mastered + st.learning * .4) / ids.length) + '%'; bar.appendChild(fill); card.appendChild(bar);
     const chips = el('div', undefined, 'chips');
     t.chunks.forEach((c, i) => { const cs = MR.wordStatus(c.words.map(w => w.id), SRS), b = el('button');
       b.append(el('span', `${i+1}. ${c.hu} · ${c.en}`), el('small', cs.new === c.words.length ? 'start' : `${cs.mastered}/${c.words.length} ✅`));
       b.onclick = () => startChunk(t, c); chips.appendChild(b); });
+    if (t.reading) { const b = el('button'); b.append(el('span', `📖 Olvasás · ${t.reading.title}`), el('small', 'read')); b.onclick = () => startTopicReading(t); chips.appendChild(b); }
+    const ready = ids.every(id => SRS[id]), m = el('button');
+    m.append(el('span', '🏆 Mastery check'), el('small', badges[t.id] ? 'passed ✓' : ready ? 'ready' : 'finish all parts first'));
+    m.disabled = !ready; m.style.opacity = ready ? 1 : .5; m.onclick = () => startMastery(t); chips.appendChild(m);
     card.appendChild(chips); list.appendChild(card);
   });
   const rl = $('readList'); rl.innerHTML = ''; const hist = load('mr_history', []); const rows = MR.progressSummary(MR_LESSONS, hist).rows;
@@ -223,10 +227,11 @@ function answer(i){
   const f = S.flow;
   if (p.wordId) {
     if (f) { f.total++; if (ok) f.right++; else f.mistakes.add(p.wordId); }
-    if (f && f.kind === 'review') { const box = MR.leitner((SRS[p.wordId]||{}).box, ok); SRS[p.wordId] = { box, due: MR.dueDate(today(), box) }; save('mr_srs', SRS); }
-    logAnswer({ activity: f ? (f.kind === 'review' ? 'review' : (S.qmode === 'wheel' ? 'wheel' : 'forms')) : 'reading', wordId:p.wordId, word:p.noun, question:p.question, given:p.options[i], correct:p.options[p.answer], ok });
+    if (f && (f.kind === 'review' || f.kind === 'mastery')) { const box = MR.leitner((SRS[p.wordId]||{}).box, ok); SRS[p.wordId] = { box, due: MR.dueDate(today(), box) }; save('mr_srs', SRS); }
+    logAnswer({ activity: f ? (f.kind === 'review' || f.kind === 'mastery' ? f.kind : (S.qmode === 'wheel' ? 'wheel' : 'forms')) : 'reading', wordId:p.wordId, word:p.noun, question:p.question, given:p.options[i], correct:p.options[p.answer], ok });
   } else {
-    logAnswer({ activity:'reading', topic: S.lesson ? S.lesson.theme : '', word:p.noun, question:p.question, given:p.options[i], correct:p.options[p.answer], ok });
+    if (f) { f.total++; if (ok) f.right++; }
+    logAnswer({ activity: f && f.kind === 'treading' ? 'topic reading' : 'reading', topic: S.lesson ? S.lesson.theme : '', word:p.noun, question:p.question, given:p.options[i], correct:p.options[p.answer], ok });
   }
   S.landed = false;
   const last = S.done.every(Boolean);
@@ -240,8 +245,80 @@ function afterSet(){
   const f = S.flow;
   if (!f) return finishReading();
   if (f.kind === 'chunk' && S.qmode === 'wheel') return startForms();
-  if (f.kind === 'chunk') return finishChunk();
+  if (f.kind === 'chunk') return startBuild();
+  if (f.kind === 'treading') return finishTopicReading();
+  if (f.kind === 'mastery') return finishMastery();
   return finishReview();
+}
+
+/* ---------- 5 sentence builder ---------- */
+function startBuild(){
+  const f = S.flow; S.bi = 0; S.results = []; f.sentences = shuffle(f.c.sentences || []);
+  if (!f.sentences.length) return finishChunk();
+  $('buildTitle').textContent = `${f.t.emoji} ${f.c.en}`; showBuild();
+}
+function showBuild(){
+  const f = S.flow, sen = f.sentences[S.bi]; S.placed = [];
+  $('buildCount').textContent = `${S.bi+1}/${f.sentences.length}`; $('buildEn').textContent = sen.en;
+  $('buildFb').hidden = true; $('buildNext').hidden = true; $('buildCheck').hidden = false; $('buildCheck').disabled = true;
+  let tiles = sen.hu.split(' '); do { tiles = shuffle(tiles); } while (tiles.length > 1 && tiles.join(' ') === sen.hu);
+  S.pool = tiles; drawBuild(); show('sBuild');
+}
+function drawBuild(){
+  const slot = $('buildSlot'), pool = $('buildPool'); slot.innerHTML = ''; pool.innerHTML = '';
+  S.placed.forEach((w, i) => { const b = el('button', w); b.onclick = () => { if (!$('buildNext').hidden) return; S.pool.push(S.placed.splice(i,1)[0]); drawBuild(); }; slot.appendChild(b); });
+  S.pool.forEach((w, i) => { const b = el('button', w); b.onclick = () => { S.placed.push(S.pool.splice(i,1)[0]); drawBuild(); }; pool.appendChild(b); });
+  $('buildCheck').disabled = S.pool.length > 0;
+}
+$('buildSay').onclick = () => speak(S.flow.sentences[S.bi].hu);
+$('buildCheck').onclick = () => {
+  const f = S.flow, sen = f.sentences[S.bi], ok = MR.checkOrder(S.placed, sen.hu);
+  f.total++; if (ok) f.right++;
+  S.results.push({ noun: sen.hu, given: S.placed.join(' '), correct: sen.hu, ok });
+  logAnswer({ activity:'sentence', topic: f.t.en, word: sen.hu, question: sen.en, given: S.placed.join(' '), correct: sen.hu, ok });
+  const fb = $('buildFb'); fb.hidden = false; fb.innerHTML = '<b></b><span></span>';
+  fb.firstChild.textContent = ok ? '✓ Helyes! · Correct!' : '✗ Nem egészen · Not quite'; fb.firstChild.style.color = ok ? '#7fd48a' : '#ff9b8f';
+  fb.lastChild.textContent = sen.hu; ok ? confetti() : tomatoes(); speak(sen.hu);
+  $('buildCheck').hidden = true; $('buildNext').hidden = false;
+};
+$('buildNext').onclick = () => { S.bi++; if (S.bi < S.flow.sentences.length) showBuild(); else finishChunk(); };
+
+/* ---------- topic reading: tap a word for help, then questions ---------- */
+function startTopicReading(t){
+  const r = t.reading; S.flow = { kind:'treading', t, right:0, total:0, mistakes:new Set() };
+  $('trTitle').textContent = `${t.emoji} ${r.title}`; $('trWords').textContent = `${MR.wordCount(r.text)} words`;
+  $('trSrc').textContent = r.title; $('trSrc').href = r.url; $('trEn').textContent = r.translation; $('trGloss').textContent = 'Tap a word to see its meaning.';
+  const box = $('trText'); box.innerHTML = '';
+  MR.tokens(r.text).forEach((tk, i) => { if (i) box.appendChild(document.createTextNode(' ')); const sp = el('span', tk.raw, 'tw');
+    sp.onclick = () => { box.querySelectorAll('.tw.on').forEach(x => x.classList.remove('on')); sp.classList.add('on'); $('trGloss').textContent = `${tk.key} → ${r.gloss[tk.key] || '?'}`; speak(tk.key);
+      logAnswer({ activity:'tap help', topic:t.en, word:tk.key, question:'looked up', given:'', correct:r.gloss[tk.key] || '', ok:true }); };
+    box.appendChild(sp); });
+  show('sTRead');
+}
+$('trSay').onclick = () => speak(S.flow.t.reading.text);
+$('trGo').onclick = () => {
+  const r = S.flow.t.reading;
+  startList(r.questions.map(q => { const o = shuffle(q.options); return { type:'Reading', noun: q.q, question: q.q, options: o, answer: o.indexOf(q.options[0]), explanation: q.explanation }; }), '📖 Olvasás');
+};
+function finishTopicReading(){
+  const f = S.flow;
+  endScreen(`Olvasás kész! ${f.right}/${f.total}`, 'Read it aloud again tomorrow: re-reading a text you understand builds speed.', S.results, renderHome);
+  $('bContinue').textContent = 'Home';
+}
+
+/* ---------- mastery check (whole topic) ---------- */
+function startMastery(t){
+  const words = shuffle(t.chunks.flatMap(c => c.words)).slice(0, 12), all = t.chunks.flatMap(c => c.words);
+  const kinds = ['meaning','magyarul','listen','pl','acc','poss'];
+  S.flow = { kind:'mastery', t, right:0, total:0, mistakes:new Set() };
+  startList(words.map((w, i) => practiceFor(w, kinds[i % kinds.length], all)), '🏆 Mastery');
+}
+function finishMastery(){
+  const f = S.flow, pass = f.right >= Math.ceil(f.total * .8);
+  if (pass) { const b = load('mr_badges', {}); b[f.t.id] = today(); save('mr_badges', b); }
+  endScreen(pass ? `🏆 Mastered! ${f.right}/${f.total}` : `${f.right}/${f.total} — almost!`,
+    pass ? `${f.t.en}: topic mastered. Keep doing the daily review so the words stay.` : 'You need 80% (10 of 12). Missed words come back in tomorrow\'s review — try again after that.', S.results, renderHome);
+  $('bContinue').textContent = 'Home';
 }
 
 /* ---------- endings ---------- */

@@ -71,3 +71,9 @@ All practices use nouns that appear in the part being read.
 - Log: every answer in `mr_log`; Export CSV (all devices); laptop Edge/Chrome can link ONE csv file that is updated after each activity.
 - Recording is optional (● Record video).
 - Next phases: sentence builder, reading with tap-to-gloss, mastery check; more topics.
+
+## Update 2026-12-08 02:40 — Phase 2
+- Step 5 in each part: sentence builder (tap words into order, hear the sentence).
+- Topic reading: authentic Wikipedia text; tap any word for its meaning (glossed, spoken); English translation hidden behind a toggle; 3 comprehension questions.
+- Mastery check: unlocks when every word of the topic has been learned; 12 mixed questions; 80% = topic badge 🏆.
+- Repository history reset to one clean commit (Kevin's request).

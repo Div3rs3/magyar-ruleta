@@ -129,3 +129,12 @@ test('cropRect: 9:16 box centred on a point, kept inside the frame', () => {
   assert.deepStrictEqual(MR.cropRect(1920, 1080, 100), { x: 0, y: 0, w: 608, h: 1080 });
   assert.deepStrictEqual(MR.cropRect(1170, 2532, 585), { x: 0, y: 226, w: 1170, h: 2080 });
 });
+
+test('tokens: words with punctuation removed and lowercased key', () => {
+  assert.deepStrictEqual(MR.tokens('A „Piactér” elnevezést, 2001. után!').map(t => t.key), ['a', 'piactér', 'elnevezést', '2001.', 'után']);
+  assert.strictEqual(MR.tokens('Hello, world.')[0].raw, 'Hello,');
+});
+test('checkOrder: only the exact word order is right', () => {
+  assert.strictEqual(MR.checkOrder(['Mi', 'a', 'neved?'], 'Mi a neved?'), true);
+  assert.strictEqual(MR.checkOrder(['a', 'Mi', 'neved?'], 'Mi a neved?'), false);
+});

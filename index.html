@@ -85,6 +85,13 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:6px 4px
 .grid2 button{background:#232633;border:1px solid var(--line);color:var(--ink);padding:12px 8px;border-radius:12px;font:700 .95rem var(--sans);cursor:pointer;min-height:52px}
 .grid2 button.sel{border-color:var(--gold);background:#3a3420}.grid2 button.ok{opacity:.25;pointer-events:none;background:var(--green)}.grid2 button.no{background:var(--tomato)}
 .muted{color:var(--muted);font-size:.85rem}
+.slot{min-height:64px;display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:2px dashed var(--line);border-radius:14px;margin:12px 0}
+.pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.slot button,.pool button{background:#232633;border:1px solid var(--line);color:var(--ink);padding:10px 12px;border-radius:12px;font:700 1rem var(--sans);cursor:pointer;min-height:44px}
+.slot button{background:#2e3346;border-color:var(--gold)}
+.tw{cursor:pointer;border-bottom:1px dotted rgba(255,255,255,.35)}.tw.on{color:var(--gold);border-bottom-color:var(--gold)}
+.gloss{min-height:48px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#14161E;color:var(--gold);font-weight:700}
+.badge{color:var(--gold)}
 .step{color:var(--gold);font-weight:800;font-size:.82rem;letter-spacing:.02em}
 </style>
 <div id="fx"></div>
@@ -129,6 +136,24 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:6px 4px
     <div class="step">2 · Párosítás · Match the pairs</div>
     <div class="grid2" id="matchGrid"></div>
     <p class="muted">Tap a Hungarian word, then its meaning.</p>
+  </section>
+
+  <!-- SENTENCE BUILDER -->
+  <section class="stage" id="sBuild">
+    <div class="bar"><span class="pill" id="buildTitle"></span><span id="buildCount"></span></div>
+    <div class="step">5 · Mondatépítés · Build the sentence</div>
+    <div class="card"><div class="q" id="buildEn"></div><div class="slot" id="buildSlot"></div><div class="pool" id="buildPool"></div><div class="fb" id="buildFb" hidden></div></div>
+    <div class="row"><button class="say" id="buildSay" aria-label="Listen">🔊</button><button class="btn" id="buildCheck" disabled>Ellenőrzés · Check</button><button class="btn green" id="buildNext" hidden>Tovább · Next</button></div>
+  </section>
+
+  <!-- TOPIC READING (tap a word) -->
+  <section class="stage" id="sTRead">
+    <div class="bar"><span class="pill" id="trTitle"></span><span id="trWords"></span></div>
+    <div class="step">📖 Olvasás · Read aloud — tap any word for help</div>
+    <div class="card"><div class="hu" id="trText" style="max-height:none"></div><div class="gloss" id="trGloss">Tap a word to see its meaning.</div>
+      <div class="src">Source: <a id="trSrc" target="_blank" rel="noopener"></a> (Wikipedia, CC BY-SA)</div>
+      <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Show English translation</summary><p class="sub" id="trEn" style="max-width:none;margin-top:6px"></p></details></div>
+    <div class="row"><button class="say" id="trSay" aria-label="Listen to the text">🔊</button><button class="btn green" id="trGo">Kérdések · Questions ▶</button></div>
   </section>
 
   <!-- READING (readings) -->
