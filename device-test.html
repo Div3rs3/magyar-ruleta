@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Device Test — Magyar Ruleta</title>
+<style>
+:root{--bg:#0F1015;--card:#181A23;--ink:#F4F3EF;--muted:#A8A59E;--red:#E4253B;--green:#2E9E4F;--gold:#F1C40F}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;padding:18px;max-width:560px;margin:0 auto}
+h1{font-size:1.6rem;margin-bottom:6px}
+p.lead{color:var(--muted);margin-bottom:16px}
+.test{background:var(--card);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.name{font-weight:700}
+.status{font-size:.9rem;color:var(--muted);margin-top:8px;word-break:break-word}
+.status.ok{color:#5fd37d}.status.bad{color:#ff7b7b}
+button{background:var(--red);color:#fff;border:0;border-radius:22px;padding:10px 16px;font-weight:700;font-size:.95rem;min-height:44px;cursor:pointer}
+input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#0B0C10;color:var(--ink);font-size:16px;margin-top:8px}
+video{width:100%;max-height:220px;border-radius:10px;margin-top:8px;background:#000;display:none}
+audio{width:100%;margin-top:8px;display:none}
+.meter{height:10px;background:#0B0C10;border-radius:5px;margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--green)}
+.proto{background:#14161E;border:1px dashed var(--gold);border-radius:14px;padding:14px;margin-bottom:16px}
+.proto ol{padding-left:20px}.proto li{margin:4px 0}
+#summary{white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:.85rem;background:#0B0C10;padding:10px;border-radius:10px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Device test</h1>
+<p class="lead">Run each test. Green = works, red = problem. At the end, copy the summary and paste it to Claude.</p>
+
+<div class="proto">
+  <strong>iPhone protocol (do this first on iPhone)</strong>
+  <ol>
+    <li>Control Center → long-press the Screen Recording button → turn <b>Microphone ON</b> → Start.</li>
+    <li>Come back here. Run tests 1 and 2. Speak out loud during test 2.</li>
+    <li>Stop the screen recording. Open the video in Photos.</li>
+    <li>Check: do you <b>see</b> the camera box and <b>hear</b> your voice? Write the answer in test 8.</li>
+  </ol>
+</div>
+
+<div class="test"><div class="row"><span class="name">1. Camera</span><button id="bCam">Test</button></div>
+<video id="vid" playsinline muted autoplay></video><div class="status" id="sCam">Not run</div></div>
+
+<div class="test"><div class="row"><span class="name">2. Microphone (5-second recording)</span><button id="bMic">Test</button></div>
+<div class="meter"><i id="lvl"></i></div><audio id="aud" controls></audio><div class="status" id="sMic">Not run</div></div>
+
+<div class="test"><div class="row"><span class="name">3. Screen recording (page)</span><button id="bScr">Test</button></div>
+<div class="status" id="sScr">Not run. Expected: works on laptop, not on iPhone.</div></div>
+
+<div class="test"><div class="row"><span class="name">4. Fetch Hungarian Wikipedia</span><button id="bWiki">Test</button></div>
+<input id="wikiQ" value="Balaton" aria-label="Wikipedia search word"><div class="status" id="sWiki">Not run</div></div>
+
+<div class="test"><div class="row"><span class="name">5. Gemini API key (optional)</span><button id="bGem">Test</button></div>
+<input id="gemKey" type="password" placeholder="Paste your Gemini API key (stays on this device)" aria-label="Gemini API key"><div class="status" id="sGem">Not run. Skip if you have no key.</div></div>
+
+<div class="test"><div class="row"><span class="name">6. Email (opens your Mail app)</span><button id="bMail">Test</button></div>
+<input id="mailTo" type="email" placeholder="your@email.com" aria-label="Email address"><div class="status" id="sMail">Not run. Did a draft email open? Note it in test 8.</div></div>
+
+<div class="test"><div class="row"><span class="name">7. Save score as TXT</span><button id="bTxt">Test</button></div>
+<div class="status" id="sTxt">Not run. Check Downloads (laptop) or Files (iPhone).</div></div>
+
+<div class="test"><div class="row"><span class="name">8. Your notes (iPhone video, email, TXT)</span></div>
+<input id="notes" placeholder="e.g. voice heard: yes, email opened: yes, TXT saved: no" aria-label="Notes"></div>
+
+<div class="test"><div class="row"><span class="name">Summary</span><button id="bSum">Build summary</button></div>
+<div id="summary">Press "Build summary".</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const R={};
+const set=(k,el,ok,msg)=>{R[k]=(ok?'OK':'FAIL')+' — '+msg;const s=$(el);s.textContent=(ok?'✅ ':'❌ ')+msg;s.className='status '+(ok?'ok':'bad');};
+const err=e=>(e&&(e.name+': '+e.message))||String(e);
+const md=navigator.mediaDevices;
+
+$('bCam').onclick=async()=>{
+  try{const st=await md.getUserMedia({video:{facingMode:'user'},audio:false});const v=$('vid');v.srcObject=st;v.style.display='block';await v.play();set('camera','sCam',true,'Camera works');}
+  catch(e){set('camera','sCam',false,err(e));}
+};
+
+$('bMic').onclick=async()=>{
+  try{
+    const st=await md.getUserMedia({audio:true});
+    const ac=new (window.AudioContext||window.webkitAudioContext)();
+    const an=ac.createAnalyser();ac.createMediaStreamSource(st).connect(an);
+    const buf=new Uint8Array(an.fftSize);let peak=0,run=true;
+    const tick=()=>{if(!run)return;an.getByteTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x-128));peak=Math.max(peak,m);$('lvl').style.width=Math.min(100,m*1.6)+'%';requestAnimationFrame(tick);};tick();
+    if(!window.MediaRecorder){run=false;set('mic','sMic',peak>3,'Mic opens, but this browser cannot record audio');return;}
+    const rec=new MediaRecorder(st);const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{run=false;st.getTracks().forEach(t=>t.stop());const a=$('aud');a.src=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));a.style.display='block';
+      set('mic','sMic',peak>3,peak>3?'Mic recorded ('+rec.mimeType+'). Press play to hear yourself.':'Recorded, but no sound detected');};
+    $('sMic').textContent='🔴 Recording 5 seconds… speak now';$('sMic').className='status';
+    rec.start();setTimeout(()=>rec.stop(),5000);
+  }catch(e){set('mic','sMic',false,err(e));}
+};
+
+$('bScr').onclick=async()=>{
+  if(!md||!md.getDisplayMedia){set('screen','sScr',false,'Not supported on this device (normal on iPhone: use Control Center)');return;}
+  try{const st=await md.getDisplayMedia({video:true,audio:true});const ok=!!window.MediaRecorder;st.getTracks().forEach(t=>t.stop());set('screen','sScr',ok,ok?'Screen capture + recorder available':'Screen capture works, recorder missing');}
+  catch(e){set('screen','sScr',false,err(e));}
+};
+
+$('bWiki').onclick=async()=>{
+  try{
+    const q=encodeURIComponent($('wikiQ').value.trim()||'Balaton');
+    const r=await fetch('https://hu.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&generator=search&gsrsearch='+q+'&gsrlimit=1&format=json&origin=*');
+    const j=await r.json();const p=Object.values(j.query.pages)[0];
+    const words=p.extract.split(/\s+/).length;
+    set('wiki','sWiki',true,'"'+p.title+'" — '+words+' words fetched: '+p.extract.slice(0,120)+'…');
+  }catch(e){set('wiki','sWiki',false,err(e));}
+};
+
+$('bGem').onclick=async()=>{
+  const k=$('gemKey').value.trim();if(!k){set('gemini','sGem',false,'No key entered (skipped)');return;}
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(k));const j=await r.json();
+    if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);
+    const names=(j.models||[]).map(m=>m.name.replace('models/','')).filter(n=>n.includes('gemini')).slice(0,4);
+    set('gemini','sGem',true,'Key works. Models: '+names.join(', '));}
+  catch(e){set('gemini','sGem',false,err(e));}
+};
+
+$('bMail').onclick=()=>{
+  const to=$('mailTo').value.trim();
+  const body='Magyar Ruleta test\nScore: 7/10\nReading: (sample text)';
+  location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Magyar Ruleta — test')+'&body='+encodeURIComponent(body);
+  $('sMail').textContent='Mail app should open now. Note the result in test 8.';
+};
+
+$('bTxt').onclick=()=>{
+  try{const t='Magyar Ruleta — score test\nDate: '+new Date().toLocaleString()+'\nScore: 7/10\n';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='magyar-ruleta-test.txt';document.body.appendChild(a);a.click();a.remove();
+    set('txt','sTxt',true,'Download started. Check it really saved, note it in test 8.');}
+  catch(e){set('txt','sTxt',false,err(e));}
+};
+
+$('bSum').onclick=()=>{
+  const lines=['Device: '+navigator.userAgent,'Page opened from: '+location.protocol,'Secure context: '+window.isSecureContext];
+  for(const k of ['camera','mic','screen','wiki','gemini','txt'])lines.push(k+': '+(R[k]||'not run'));
+  lines.push('notes: '+($('notes').value||'—'));
+  const s=lines.join('\n');$('summary').textContent=s;
+  if(navigator.clipboard)navigator.clipboard.writeText(s).then(()=>$('summary').textContent=s+'\n\n(Copied to clipboard)').catch(()=>{});
+};
+}
+</script>
+</body>
+</html>
